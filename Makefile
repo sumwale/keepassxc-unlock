@@ -9,6 +9,7 @@ INSTALL_SERVICE_DIR = /etc/systemd/system
 PKG_INSTALL = false
 PRODUCT_VERSION := $(shell bash ./version.sh)
 DEFAULT_PLATFORMS = linux/x86_64 linux/aarch64
+GPG_SIGN_ID =
 
 PRODUCT_ID = 1
 ifeq ($(PRODUCT_ID), 1)
@@ -65,5 +66,11 @@ package:
 		service_names=$$(echo "$${services}" | xargs -n1 basename); \
 		tar -C $(BUILD_DIR) -cvf - $${binary_names} $${service_names} | xz -9 -T0 -c - > $${package_name}; \
 		rm -f $${package_name}.sig; \
-		gpg --output $${package_name}.sig --detach-sig $${package_name}; \
+		if [ -z "$(GPG_SIGN_ID)" ]; then \
+			echo "Using the default GPG key to sign the tarball"; \
+		else \
+			echo "Using GPG key $(GPG_SIGN_ID) to sign the tarball"; \
+			gpg_sign_args="-u $(GPG_SIGN_ID)"; \
+		fi; \
+		gpg $${gpg_sign_args} --output $${package_name}.sig --detach-sig $${package_name}; \
 	done

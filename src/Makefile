@@ -14,6 +14,7 @@ else
 endif
 
 DEFINES = -DPRODUCT_ID=$(PRODUCT_ID) -DPRODUCT_VERSION=\"$(PRODUCT_VERSION)\"
+EXTRA_DEFINES =
 INCLUDES := $(shell pkg-config --cflags glib-2.0 gio-2.0 readline)
 LDFLAGS = -Wl,-z,nodlopen -Wl,-z,noexecstack -Wl,-z,relro -Wl,-z,now \
 	  -Wl,--as-needed -Wl,--no-copy-dt-needed-entries
@@ -38,7 +39,7 @@ all-static: $(MULTICALL_STATIC) $(TARGETS_STATIC)
 
 $(BUILD_DIR)/%.o: %.c common.h
 	@echo Compiling `basename $@`
-	@$(CC) $(CFLAGS) $(DEFINES) $(INCLUDES) -c -o $@ $<
+	@$(CC) $(CFLAGS) $(DEFINES) $(EXTRA_DEFINES) $(INCLUDES) -c -o $@ $<
 
 $(TARGETS): $(BUILD_DIR)/$(PRODUCT_LCASE)-%: $(BUILD_DIR)/%.o $(BUILD_DIR)/%-main.o $(BUILD_DIR)/common.o
 	@echo Linking `basename $@`
@@ -55,7 +56,7 @@ $(TARGETS_STATIC): $(MULTICALL_STATIC)
 	done
 
 all-static-musl:
-	@if type docker >/dev/null 2>/dev/null; then \
+	@if command -v docker >/dev/null 2>&1; then \
 		container_cmd=docker; \
 	else \
 		container_cmd=podman; \

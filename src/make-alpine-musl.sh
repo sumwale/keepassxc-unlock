@@ -11,6 +11,7 @@ apk cache purge
 build_dir=../build
 cd /keepassxc-unlock/src
 make all-static BUILD_DIR=$build_dir PRODUCT_ID="$1" PRODUCT_LCASE="$2" PRODUCT_VERSION="$3" \
-     STATIC_LIBS="-ltinfo -lpcre2-8 -lffi -lz -lintl -lmount -lblkid -leconf"
+     STATIC_LIBS="-ltinfo -lpcre2-8 -lffi -lz -lintl -lmount -lblkid -leconf" \
+     EXTRA_DEFINES="-DSTATIC_MUSL_BUILD=1"
 strip -g $build_dir/*-all-`uname -m`-static
 chown --no-dereference --reference unlock.c $build_dir/*-static
