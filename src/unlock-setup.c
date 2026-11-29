@@ -332,6 +332,30 @@ static int handle_pre096_upgrade(const char *old_conf_file) {
   return exit_code;
 }
 
+/// @brief Obtain the user ID for given user name using the platform `getent`.
+///        This is useful for statically linked binaries linked to musl-C that lacks NSS support.
+/// @param user_login login name of the user
+/// @param uid output user ID if the function return value was `true`
+/// @return `true` if the user ID was successfully retrieved using getent, else `false`
+static bool user_id_getent(const char *user_login, uid_t *uid) {
+  gchar *getent_with_args[] = {"/usr/bin/getent", "passwd", (gchar *)user_login, NULL};
+  gchar *getent_output = NULL;
+  gint getent_status = 0;
+  bool success = false;
+
+  if (g_spawn_sync(NULL, getent_with_args, NULL, G_SPAWN_DEFAULT | G_SPAWN_STDERR_TO_DEV_NULL, NULL,
+          NULL, &getent_output, NULL, &getent_status, NULL) &&
+      g_spawn_check_wait_status(getent_status, NULL)) {
+    guint64 out_uid = 0;
+    gchar **getent_split = g_strsplit(getent_output, ":", 4);
+    success = g_strv_length(getent_split) == 4 &&
+              g_ascii_string_to_unsigned(getent_split[2], 10, 0, (uid_t)-2, &out_uid, NULL);
+    if (success) *uid = (uid_t)out_uid;
+    g_strfreev(getent_split);
+  }
+  g_free(getent_output);
+  return success;
+}
 
 int main_setup(int argc, char *argv[]) {
   if (argc == 2 && strcmp(argv[1], "--version") == 0) {
@@ -353,11 +377,20 @@ int main_setup(int argc, char *argv[]) {
   // resolve user ID
   const char *user_name = argv[1];
   struct passwd *pwd = getpwnam(user_name);
-  if (!pwd) {
-    g_printerr("Invalid user: %s\n", user_name);
-    return 2;
+  uid_t user_id;
+  if (pwd) {
+    user_id = pwd->pw_uid;
+  } else {
+#ifdef STATIC_MUSL_BUILD
+    // lookup using platform getent utility for musl linked static binary since the user may be
+    // an NSS one not in /etc/passwd (https://github.com/sumwale/keepassxc-unlock/issues/27)
+    if (!user_id_getent(user_name, &user_id))
+#endif
+    {
+      g_printerr("Invalid user: %s\n", user_name);
+      return 2;
+    }
   }
-  uid_t user_id = pwd->pw_uid;
 
   g_print("Running %s version %s\n\n", argv[0], PRODUCT_VERSION);
 

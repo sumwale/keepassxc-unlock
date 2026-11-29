@@ -365,7 +365,7 @@ static void handle_session_event(GDBusConnection *system_conn, const char *sende
       session_data->session_active = active;
     } else if (g_strcmp0(key, "Type") == 0) {
       const gchar *type_val = g_variant_get_string(value, NULL);
-      // unlock databases for the session if it's type has switched to a graphical one
+      // unlock databases for the session if its type has switched to a graphical one
       if ((g_strcmp0(type_val, "wayland") == 0 || g_strcmp0(type_val, "x11") == 0) &&
           g_atomic_int_exchange(&session_data->session_valid, 1) == 2) {
         unlock_databases_on_startup(system_conn, session_data);
