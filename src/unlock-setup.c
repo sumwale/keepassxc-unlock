@@ -332,6 +332,7 @@ static int handle_pre096_upgrade(const char *old_conf_file) {
   return exit_code;
 }
 
+#ifdef STATIC_MUSL_BUILD
 /// @brief Obtain the user ID for given user name using the platform `getent`.
 ///        This is useful for statically linked binaries linked to musl-C that lacks NSS support.
 /// @param user_login login name of the user
@@ -356,6 +357,7 @@ static bool user_id_getent(const char *user_login, uid_t *uid) {
   g_free(getent_output);
   return success;
 }
+#endif
 
 int main_setup(int argc, char *argv[]) {
   if (argc == 2 && strcmp(argv[1], "--version") == 0) {
@@ -374,20 +376,29 @@ int main_setup(int argc, char *argv[]) {
   // temporary internal flag for upgrade from pre 0.9.6 releases
   if (strcmp(argv[1], "--upgrade") == 0) return handle_pre096_upgrade(argv[2]);
 
-  // resolve user ID
-  const char *user_name = argv[1];
-  struct passwd *pwd = getpwnam(user_name);
+  // resolve user name or ID
+  const char *user_name_or_id = argv[1];
+  struct passwd *pwd;
+  // check if the value can be a user ID
+  long long passed_uid;
   uid_t user_id;
+  char *user_endp;
+  if ((passed_uid = strtoll(user_name_or_id, &user_endp, 10)) < 0 || passed_uid >= (uid_t)-1 ||
+      errno == ERANGE || user_endp == user_name_or_id || *user_endp != '\0') {
+    pwd = getpwnam(user_name_or_id);
+  } else {
+    pwd = getpwuid((uid_t)passed_uid);
+  }
   if (pwd) {
     user_id = pwd->pw_uid;
   } else {
 #ifdef STATIC_MUSL_BUILD
     // lookup using platform getent utility for musl linked static binary since the user may be
     // an NSS one not in /etc/passwd (https://github.com/sumwale/keepassxc-unlock/issues/27)
-    if (!user_id_getent(user_name, &user_id))
+    if (!user_id_getent(user_name_or_id, &user_id))
 #endif
     {
-      g_printerr("Invalid user: %s\n", user_name);
+      g_printerr("Invalid user or ID: %s\n", user_name_or_id);
       return 2;
     }
   }
